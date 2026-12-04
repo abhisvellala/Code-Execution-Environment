@@ -1,2 +1,38 @@
-# Code-Execution-Environment
-Secure Environment for Executing LLM generated Code
+# Task Manager API
+
+A FastAPI service for creating, listing, updating, and deleting tasks. Tasks are
+stored in a local SQLite database.
+
+## Run
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --reload
+```
+
+By default, the database is `tasks.db` beside `main.py`. Set
+`TASK_DATABASE_PATH` to use a different SQLite file.
+
+Interactive API documentation is available at `http://127.0.0.1:8000/docs`.
+
+## Endpoints
+
+- `POST /create-task` — create a task with `{"title": "Need to go for shopping"}`.
+  New tasks always start as `PENDING`.
+- `PATCH /modify-status/{task_id}` — update status with
+  `{"status": "ONGOING"}`. Allowed statuses are `PENDING`, `ONGOING`, and
+  `COMPLETED`.
+- `DELETE /delete-task/{task_id}` — delete a task only when it is `PENDING`.
+  Returns `409 Conflict` for ongoing or completed tasks.
+- `GET /list-tasks` — list all tasks in creation order.
+
+Unknown task IDs return `404 Not Found`.
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```

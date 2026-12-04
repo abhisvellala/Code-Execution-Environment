@@ -1,0 +1,123 @@
+import os
+import sqlite3
+from contextlib import asynccontextmanager
+from enum import Enum
+from pathlib import Path
+from typing import AsyncIterator
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field, field_validator
+
+
+DATABASE_PATH = Path(
+    os.environ.get("TASK_DATABASE_PATH", Path(__file__).with_name("tasks.db"))
+)
+
+
+class TaskStatus(str, Enum):
+    PENDING = "PENDING"
+    ONGOING = "ONGOING"
+    COMPLETED = "COMPLETED"
+
+
+class TaskCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=500)
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def strip_title(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class TaskStatusUpdate(BaseModel):
+    status: TaskStatus
+
+
+class TaskResponse(BaseModel):
+    id: int
+    title: str
+    status: TaskStatus
+
+
+def connect_database() -> sqlite3.Connection:
+    connection = sqlite3.connect(DATABASE_PATH)
+    connection.row_factory = sqlite3.Row
+    return connection
+
+
+def initialize_database() -> None:
+    with connect_database() as connection:
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 500),
+                status TEXT NOT NULL
+                    CHECK(status IN ('PENDING', 'ONGOING', 'COMPLETED'))
+            )
+            """
+        )
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    initialize_database()
+    yield
+
+
+app = FastAPI(title="Task Manager API", lifespan=lifespan)
+
+
+@app.post("/create-task", response_model=TaskResponse, status_code=201)
+def create_task(task: TaskCreate) -> TaskResponse:
+    with connect_database() as connection:
+        cursor = connection.execute(
+            "INSERT INTO tasks (title, status) VALUES (?, ?)",
+            (task.title, TaskStatus.PENDING.value),
+        )
+        row = connection.execute(
+            "SELECT id, title, status FROM tasks WHERE id = ?", (cursor.lastrowid,)
+        ).fetchone()
+    return TaskResponse(**dict(row))
+
+
+@app.patch("/modify-status/{task_id}", response_model=TaskResponse)
+def modify_status(task_id: int, update: TaskStatusUpdate) -> TaskResponse:
+    with connect_database() as connection:
+        cursor = connection.execute(
+            "UPDATE tasks SET status = ? WHERE id = ?",
+            (update.status.value, task_id),
+        )
+        if cursor.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Task not found")
+        row = connection.execute(
+            "SELECT id, title, status FROM tasks WHERE id = ?", (task_id,)
+        ).fetchone()
+    return TaskResponse(**dict(row))
+
+
+@app.delete("/delete-task/{task_id}", status_code=204)
+def delete_task(task_id: int) -> None:
+    with connect_database() as connection:
+        cursor = connection.execute(
+            "DELETE FROM tasks WHERE id = ? AND status = ?",
+            (task_id, TaskStatus.PENDING.value),
+        )
+        if cursor.rowcount == 0:
+            row = connection.execute(
+                "SELECT status FROM tasks WHERE id = ?", (task_id,)
+            ).fetchone()
+            if row is None:
+                raise HTTPException(status_code=404, detail="Task not found")
+            raise HTTPException(
+                status_code=409, detail="Only pending tasks can be deleted"
+            )
+
+
+@app.get("/list-tasks", response_model=list[TaskResponse])
+def list_tasks() -> list[TaskResponse]:
+    with connect_database() as connection:
+        rows = connection.execute(
+            "SELECT id, title, status FROM tasks ORDER BY id"
+        ).fetchall()
+    return [TaskResponse(**dict(row)) for row in rows]
