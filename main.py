@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import AsyncIterator
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -66,6 +67,11 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Task Manager API", lifespan=lifespan)
+
+
+@app.get("/", response_class=FileResponse, include_in_schema=False)
+def home() -> FileResponse:
+    return FileResponse(Path(__file__).parent / "static" / "index.html")
 
 
 @app.post("/create-task", response_model=TaskResponse, status_code=201)

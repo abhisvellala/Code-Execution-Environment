@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f7f4">
+    <title>My tasks</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #20231f;
+        background: #f7f7f4;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
+        --green: #2f684d;
+        --muted: #777d75;
+        --line: #e8e9e3;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        min-width: 320px;
+        margin: 0;
+        padding: 48px 24px 72px;
+      }
+
+      main { width: min(100%, 720px); margin: 0 auto; }
+
+      .eyebrow {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--green);
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+      }
+
+      .sparkle { font-size: 17px; }
+
+      h1 {
+        margin: 18px 0 8px;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: clamp(38px, 8vw, 56px);
+        font-weight: 500;
+        letter-spacing: -.045em;
+      }
+
+      .intro { margin: 0; color: var(--muted); font-size: 16px; }
+
+      .composer {
+        display: flex;
+        gap: 10px;
+        margin-top: 32px;
+        padding: 8px;
+        border: 1px solid #e4e6df;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 5px 18px rgb(34 45 34 / 4%);
+      }
+
+      .composer input {
+        flex: 1;
+        min-width: 0;
+        padding: 10px 12px;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+      }
+
+      .composer input::placeholder { color: #9a9e97; }
+
+      button {
+        border: 0;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      button:focus-visible, input:focus-visible, .filter:focus-visible {
+        outline: 3px solid #a7ccb5;
+        outline-offset: 3px;
+      }
+
+      .add-button {
+        padding: 11px 18px;
+        border-radius: 9px;
+        background: var(--green);
+        color: #fff;
+        font-size: 14px;
+        font-weight: 650;
+        transition: background .15s ease;
+      }
+
+      .add-button:hover { background: #24543c; }
+      .add-button:disabled { cursor: wait; opacity: .7; }
+
+      .summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-top: 38px;
+        padding-bottom: 15px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .summary h2 { margin: 0; font-size: 16px; font-weight: 700; }
+      .count { color: var(--muted); font-size: 13px; }
+      .filters { display: flex; gap: 5px; }
+
+      .filter {
+        padding: 8px 11px;
+        border-radius: 8px;
+        background: transparent;
+        color: #737870;
+        font-size: 13px;
+      }
+
+      .filter:hover { background: #eeefe9; }
+      .filter[aria-pressed="true"] { background: #e5eee7; color: var(--green); font-weight: 650; }
+
+      .task-list { padding: 0; margin: 0; list-style: none; }
+
+      .task {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        padding: 17px 4px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .task-copy { flex: 1; min-width: 0; }
+      .task-title { overflow-wrap: anywhere; font-size: 15px; line-height: 1.5; }
+      .task.completed .task-title { color: #92978f; text-decoration: line-through; }
+
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 5px;
+        color: #7a8078;
+        font-size: 12px;
+      }
+
+      .status::before {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #c3c8bf;
+        content: "";
+      }
+
+      .ongoing .status { color: #916725; }
+      .ongoing .status::before { background: #d3a44d; }
+      .completed .status { color: var(--green); }
+      .completed .status::before { background: #71a184; }
+
+      .task-actions { display: flex; flex-shrink: 0; gap: 7px; }
+
+      .action {
+        padding: 8px 10px;
+        border-radius: 8px;
+        background: #eef2ed;
+        color: #345b44;
+        font-size: 12px;
+        font-weight: 650;
+      }
+
+      .action:hover { background: #e2eae2; }
+      .action.subtle { background: transparent; color: #838981; }
+      .action.subtle:hover { background: #f0f0eb; color: #3e443d; }
+      .action:disabled { cursor: wait; opacity: .6; }
+
+      .empty {
+        padding: 58px 18px;
+        color: var(--muted);
+        text-align: center;
+      }
+
+      .empty-icon { margin-bottom: 12px; font-size: 28px; }
+      .empty strong { display: block; margin-bottom: 5px; color: #454a43; font-size: 15px; }
+      .empty p { margin: 0; font-size: 14px; }
+      .notice { min-height: 22px; margin: 12px 2px 0; color: #a13d34; font-size: 13px; }
+
+      @media (max-width: 560px) {
+        body { padding: 32px 18px 52px; }
+        .summary { align-items: flex-start; flex-direction: column; gap: 12px; }
+        .filters { width: 100%; }
+        .filter { flex: 1; padding-inline: 5px; }
+        .task { align-items: flex-start; gap: 9px; }
+        .task-actions { flex-direction: column; }
+        .action { padding: 8px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="eyebrow"><span class="sparkle" aria-hidden="true">✳</span> A little progress, every day</div>
+        <h1>My tasks</h1>
+        <p class="intro">Get it out of your head and onto your list.</p>
+      </header>
+
+      <form class="composer" id="task-form">
+        <input id="task-title" name="title" type="text" maxlength="500" placeholder="What would you like to get done?" aria-label="New task" required>
+        <button class="add-button" type="submit">Add task</button>
+      </form>
+
+      <section aria-labelledby="list-heading">
+        <div class="summary">
+          <h2 id="list-heading">Your list <span class="count" id="task-count"></span></h2>
+          <nav class="filters" aria-label="Filter tasks">
+            <button class="filter" type="button" data-filter="ALL" aria-pressed="true">Everything</button>
+            <button class="filter" type="button" data-filter="PENDING" aria-pressed="false">To do</button>
+            <button class="filter" type="button" data-filter="ONGOING" aria-pressed="false">In progress</button>
+            <button class="filter" type="button" data-filter="COMPLETED" aria-pressed="false">Done</button>
+          </nav>
+        </div>
+        <p class="notice" id="notice" role="status" aria-live="polite"></p>
+        <ul class="task-list" id="task-list"></ul>
+        <div class="empty" id="empty-state" hidden>
+          <div class="empty-icon" aria-hidden="true">☀</div>
+          <strong id="empty-title">A fresh start</strong>
+          <p id="empty-message">Add a task above and take it one step at a time.</p>
+        </div>
+      </section>
+    </main>
+    <script>
+      const taskForm = document.querySelector("#task-form");
+      const titleInput = document.querySelector("#task-title");
+      const taskList = document.querySelector("#task-list");
+      const taskCount = document.querySelector("#task-count");
+      const emptyState = document.querySelector("#empty-state");
+      const emptyTitle = document.querySelector("#empty-title");
+      const emptyMessage = document.querySelector("#empty-message");
+      const notice = document.querySelector("#notice");
+      const filters = document.querySelector(".filters");
+      let tasks = [];
+      let activeFilter = "ALL";
+
+      const labels = {
+        PENDING: "To do",
+        ONGOING: "In progress",
+        COMPLETED: "Done"
+      };
+
+      async function request(url, options) {
+        const response = await fetch(url, options);
+        if (!response.ok) {
+          let message = `Something went wrong (${response.status}). Please try again.`;
+          try {
+            const body = await response.json();
+            if (body.detail) message = body.detail;
+          } catch {
+            // Keep the readable status message when the response has no JSON body.
+          }
+          throw new Error(message);
+        }
+        return response.status === 204 ? null : response.json();
+      }
+
+      function showError(error) {
+        notice.textContent = error.message || "Something went wrong. Please try again.";
+      }
+
+      function makeAction(text, action, task, subtle = false) {
+        const button = document.createElement("button");
+        button.className = `action${subtle ? " subtle" : ""}`;
+        button.type = "button";
+        button.textContent = text;
+        button.addEventListener("click", async () => {
+          notice.textContent = "";
+          button.disabled = true;
+          try {
+            await action(task);
+            await loadTasks();
+          } catch (error) {
+            showError(error);
+            button.disabled = false;
+          }
+        });
+        return button;
+      }
+
+      function render() {
+        const visibleTasks = tasks.filter(task => activeFilter === "ALL" || task.status === activeFilter);
+        const remaining = tasks.filter(task => task.status !== "COMPLETED").length;
+        taskCount.textContent = tasks.length
+          ? `· ${remaining} left`
+          : "";
+        taskList.replaceChildren();
+
+        for (const task of visibleTasks) {
+          const item = document.createElement("li");
+          item.className = `task ${task.status.toLowerCase()}`;
+
+          const copy = document.createElement("div");
+          copy.className = "task-copy";
+          const title = document.createElement("div");
+          title.className = "task-title";
+          title.textContent = task.title;
+          const status = document.createElement("div");
+          status.className = "status";
+          status.textContent = labels[task.status];
+          copy.append(title, status);
+
+          const actions = document.createElement("div");
+          actions.className = "task-actions";
+          if (task.status === "PENDING") {
+            actions.append(
+              makeAction("Start", current => updateStatus(current, "ONGOING"), task),
+              makeAction("Mark done", current => updateStatus(current, "COMPLETED"), task),
+              makeAction("Remove", removeTask, task, true)
+            );
+          } else if (task.status === "ONGOING") {
+            actions.append(
+              makeAction("Mark done", current => updateStatus(current, "COMPLETED"), task),
+              makeAction("Move to to-do", current => updateStatus(current, "PENDING"), task, true)
+            );
+          } else {
+            actions.append(makeAction("Reopen", current => updateStatus(current, "PENDING"), task));
+          }
+
+          item.append(copy, actions);
+          taskList.append(item);
+        }
+
+        const isEmpty = visibleTasks.length === 0;
+        taskList.hidden = isEmpty;
+        emptyState.hidden = !isEmpty;
+        if (tasks.length === 0) {
+          emptyTitle.textContent = "A fresh start";
+          emptyMessage.textContent = "Add a task above and take it one step at a time.";
+        } else {
+          emptyTitle.textContent = "Nothing here right now";
+          emptyMessage.textContent = "Try another filter to find your tasks.";
+        }
+      }
+
+      async function loadTasks() {
+        tasks = await request("/list-tasks");
+        render();
+      }
+
+      async function updateStatus(task, status) {
+        await request(`/modify-status/${task.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status })
+        });
+      }
+
+      async function removeTask(task) {
+        await request(`/delete-task/${task.id}`, { method: "DELETE" });
+      }
+
+      taskForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const title = titleInput.value.trim();
+        if (!title) {
+          titleInput.focus();
+          return;
+        }
+
+        const submitButton = taskForm.querySelector("button");
+        submitButton.disabled = true;
+        notice.textContent = "";
+        try {
+          await request("/create-task", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title })
+          });
+          titleInput.value = "";
+          activeFilter = "ALL";
+          filters.querySelectorAll(".filter").forEach(button => {
+            button.setAttribute("aria-pressed", String(button.dataset.filter === activeFilter));
+          });
+          await loadTasks();
+          titleInput.focus();
+        } catch (error) {
+          showError(error);
+        } finally {
+          submitButton.disabled = false;
+        }
+      });
+
+      filters.addEventListener("click", event => {
+        const button = event.target.closest("[data-filter]");
+        if (!button) return;
+        activeFilter = button.dataset.filter;
+        filters.querySelectorAll(".filter").forEach(filter => {
+          filter.setAttribute("aria-pressed", String(filter === button));
+        });
+        render();
+      });
+
+      loadTasks().catch(showError);
+    </script>
+  </body>
+</html>
