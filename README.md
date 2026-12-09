@@ -17,14 +17,16 @@ By default, the database is `tasks.db` beside `main.py`. Set
 
 Open `http://127.0.0.1:8000` in your browser to use the task manager. You can
 add tasks, start or complete them, filter your list, and reopen completed tasks.
-Only tasks that have not been started can be removed.
+Set optional planned start and end dates when adding a task. The end date cannot
+be before the start date. Only tasks that have not been started can be removed.
 
 Interactive API documentation is available at `http://127.0.0.1:8000/docs`.
 
 ## Endpoints
 
 - `POST /create-task` — create a task with `{"title": "Need to go for shopping"}`.
-  New tasks always start as `PENDING`.
+  New tasks always start as `PENDING`; optional `start_date` and `end_date`
+  fields use `YYYY-MM-DD` dates.
 - `PATCH /modify-status/{task_id}` — update status with
   `{"status": "ONGOING"}`. Allowed statuses are `PENDING`, `ONGOING`, and
   `COMPLETED`.
@@ -33,6 +35,7 @@ Interactive API documentation is available at `http://127.0.0.1:8000/docs`.
 - `GET /list-tasks` — list all tasks in creation order.
 
 Unknown task IDs return `404 Not Found`.
+Existing SQLite databases are upgraded with empty date fields automatically.
 
 ## Tests
 

@@ -54,6 +54,7 @@
 
       .composer {
         display: flex;
+        flex-wrap: wrap;
         gap: 10px;
         margin-top: 32px;
         padding: 8px;
@@ -75,6 +76,35 @@
       }
 
       .composer input::placeholder { color: #9a9e97; }
+
+      .date-fields {
+        display: flex;
+        width: 100%;
+        gap: 12px;
+        padding: 9px 12px 2px;
+        border-top: 1px solid var(--line);
+      }
+
+      .date-field {
+        flex: 1;
+        min-width: 0;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .date-field input {
+        display: block;
+        width: 100%;
+        margin-top: 5px;
+        padding: 8px;
+        border: 1px solid #e4e6df;
+        border-radius: 8px;
+        background: #fff;
+        color: #454a43;
+        font: inherit;
+        font-weight: 400;
+      }
 
       button {
         border: 0;
@@ -138,6 +168,7 @@
       .task-copy { flex: 1; min-width: 0; }
       .task-title { overflow-wrap: anywhere; font-size: 15px; line-height: 1.5; }
       .task.completed .task-title { color: #92978f; text-decoration: line-through; }
+      .task-dates { margin-top: 6px; color: var(--muted); font-size: 12px; }
 
       .status {
         display: inline-flex;
@@ -210,6 +241,16 @@
       <form class="composer" id="task-form">
         <input id="task-title" name="title" type="text" maxlength="500" placeholder="What would you like to get done?" aria-label="New task" required>
         <button class="add-button" type="submit">Add task</button>
+        <div class="date-fields">
+          <label class="date-field" for="start-date">
+            Start date (optional)
+            <input id="start-date" name="start_date" type="date">
+          </label>
+          <label class="date-field" for="end-date">
+            End date (optional)
+            <input id="end-date" name="end_date" type="date">
+          </label>
+        </div>
       </form>
 
       <section aria-labelledby="list-heading">
@@ -234,6 +275,8 @@
     <script>
       const taskForm = document.querySelector("#task-form");
       const titleInput = document.querySelector("#task-title");
+      const startDateInput = document.querySelector("#start-date");
+      const endDateInput = document.querySelector("#end-date");
       const taskList = document.querySelector("#task-list");
       const taskCount = document.querySelector("#task-count");
       const emptyState = document.querySelector("#empty-state");
@@ -249,6 +292,22 @@
         ONGOING: "In progress",
         COMPLETED: "Done"
       };
+
+      startDateInput.addEventListener("change", () => {
+        endDateInput.min = startDateInput.value;
+      });
+      endDateInput.addEventListener("change", () => {
+        startDateInput.max = endDateInput.value;
+      });
+
+      function formatDate(value) {
+        const [year, month, day] = value.split("-").map(Number);
+        return new Intl.DateTimeFormat(undefined, {
+          month: "short",
+          day: "numeric",
+          year: "numeric"
+        }).format(new Date(year, month - 1, day));
+      }
 
       async function request(url, options) {
         const response = await fetch(url, options);
@@ -309,6 +368,16 @@
           status.className = "status";
           status.textContent = labels[task.status];
           copy.append(title, status);
+
+          const dateDetails = [];
+          if (task.start_date) dateDetails.push(`Starts ${formatDate(task.start_date)}`);
+          if (task.end_date) dateDetails.push(`Due ${formatDate(task.end_date)}`);
+          if (dateDetails.length) {
+            const dates = document.createElement("div");
+            dates.className = "task-dates";
+            dates.textContent = dateDetails.join(" · ");
+            copy.append(dates);
+          }
 
           const actions = document.createElement("div");
           actions.className = "task-actions";
@@ -375,9 +444,17 @@
           await request("/create-task", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ title })
+            body: JSON.stringify({
+              title,
+              start_date: startDateInput.value || null,
+              end_date: endDateInput.value || null
+            })
           });
           titleInput.value = "";
+          startDateInput.value = "";
+          endDateInput.value = "";
+          endDateInput.min = "";
+          startDateInput.max = "";
           activeFilter = "ALL";
           filters.querySelectorAll(".filter").forEach(button => {
             button.setAttribute("aria-pressed", String(button.dataset.filter === activeFilter));
